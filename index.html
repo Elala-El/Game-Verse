@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Game Zone PRO+</title>
+
+<style>
+body {
+  font-family:Arial;
+  text-align:center;
+  background:#020617;
+  color:white;
+}
+
+h1 { margin:10px; }
+
+button {
+  padding:10px;
+  margin:5px;
+  border:none;
+  border-radius:6px;
+  background:#22c55e;
+  color:white;
+  cursor:pointer;
+}
+button:hover { background:#16a34a; }
+
+.section { display:none; margin-top:20px; }
+
+canvas { background:black; }
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(3,100px);
+  gap:5px;
+  justify-content:center;
+}
+.cell {
+  width:100px;height:100px;
+  background:white;color:black;
+  font-size:35px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+}
+
+.memory {
+  display:grid;
+  grid-template-columns:repeat(4,80px);
+  gap:10px;
+  justify-content:center;
+}
+.card {
+  width:80px;height:80px;
+  background:#334155;
+  display:flex;align-items:center;justify-content:center;
+  font-size:25px;
+  cursor:pointer;
+}
+
+#leaderboard {
+  background:#111;
+  padding:10px;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎮 Ultimate Game Zone PRO+</h1>
+
+<button onclick="show('tic')">Tic Tac Toe</button>
+<button onclick="show('snake')">Snake</button>
+<button onclick="show('memory')">Memory</button>
+<button onclick="show('car')">Car</button>
+<button onclick="show('shoot')">Shoot</button>
+
+<div id="leaderboard">
+🏆 High Score: <span id="highScore">0</span>
+</div>
+
+<!-- Sections -->
+
+<div id="tic" class="section">
+<h2>Tic Tac Toe</h2>
+<div class="grid" id="grid"></div>
+<p id="status"></p>
+</div>
+
+<div id="snake" class="section">
+<h2>Snake Score: <span id="score">0</span></h2>
+<canvas id="snakeGame" width="300" height="300"></canvas>
+<br>
+<button onclick="up()">⬆️</button>
+<button onclick="left()">⬅️</button>
+<button onclick="right()">➡️</button>
+<button onclick="down()">⬇️</button>
+</div>
+
+<div id="memory" class="section">
+<h2>Memory Game</h2>
+<div class="memory" id="memoryBoard"></div>
+<p id="memoryStatus"></p>
+</div>
+
+<div id="car" class="section">
+<h2>Car Racing</h2>
+<canvas id="carGame" width="300" height="400"></canvas>
+</div>
+
+<div id="shoot" class="section">
+<h2>Shooting Game</h2>
+<canvas id="shootGame" width="300" height="300"></canvas>
+</div>
+
+<script>
+
+/* NAV */
+function show(id){
+  document.querySelectorAll('.section').forEach(s=>s.style.display='none');
+  document.getElementById(id).style.display='block';
+}
+
+/* SOUND */
+function beep(){
+  let a=new AudioContext();
+  let o=a.createOscillator();
+  o.connect(a.destination);
+  o.start();
+  setTimeout(()=>o.stop(),100);
+}
+
+/* LEADERBOARD */
+let highScore=localStorage.getItem("highScore")||0;
+document.getElementById("highScore").innerText=highScore;
+
+/* TIC */
+let b=["","","","","","","","",""], turn="X";
+let grid=document.getElementById("grid");
+
+for(let i=0;i<9;i++){
+  let c=document.createElement("div");
+  c.className="cell";
+  c.onclick=()=>move(i,c);
+  grid.appendChild(c);
+}
+
+function move(i,c){
+  if(b[i]) return;
+  beep();
+  b[i]=turn;
+  c.innerText=turn;
+  if(win(b,turn)) status.innerText=turn+" Wins!";
+  turn=turn=="X"?"O":"X";
+}
+
+function win(b,p){
+  let w=[[0,1,2],[3,4,5],[6,7,8]];
+  return w.some(x=>x.every(i=>b[i]==p));
+}
+
+/* SNAKE */
+let ctx=document.getElementById("snakeGame").getContext("2d");
+let snake=[{x:10,y:10}], food={x:5,y:5};
+let dx=1,dy=0, score=0;
+
+function up(){dx=0;dy=-1;}
+function down(){dx=0;dy=1;}
+function left(){dx=-1;dy=0;}
+function right(){dx=1;dy=0;}
+
+function snakeDraw(){
+  ctx.clearRect(0,0,300,300);
+
+  snake.forEach(s=>ctx.fillRect(s.x*15,s.y*15,15,15));
+
+  ctx.fillStyle="red";
+  ctx.fillRect(food.x*15,food.y*15,15,15);
+
+  let head={x:snake[0].x+dx,y:snake[0].y+dy};
+
+  if(head.x<0||head.y<0||head.x>19||head.y>19){
+    beep();
+    if(score>highScore){
+      localStorage.setItem("highScore",score);
+    }
+    snake=[{x:10,y:10}];
+    score=0;
+  }
+
+  snake.unshift(head);
+
+  if(head.x==food.x && head.y==food.y){
+    score++;
+    document.getElementById("score").innerText=score;
+    food={x:Math.random()*20|0,y:Math.random()*20|0};
+  } else snake.pop();
+}
+setInterval(snakeDraw,120);
+
+/* MEMORY */
+let icons=["🍎","🍌","🍇","🍒","🍎","🍌","🍇","🍒"];
+icons.sort(()=>Math.random()-0.5);
+
+let first=null, matches=0;
+
+icons.forEach(icon=>{
+  let c=document.createElement("div");
+  c.className="card";
+  c.onclick=()=>{
+    beep();
+    c.innerText=icon;
+    if(!first) first={icon,c};
+    else{
+      if(first.icon!=icon){
+        setTimeout(()=>{
+          c.innerText="";
+          first.c.innerText="";
+          first=null;
+        },500);
+      } else {
+        matches++;
+        first=null;
+        if(matches==4) memoryStatus.innerText="You Win!";
+      }
+    }
+  };
+  memoryBoard.appendChild(c);
+});
+
+/* CAR */
+let carCtx=document.getElementById("carGame").getContext("2d");
+let carX=130;
+
+document.addEventListener("keydown",e=>{
+  if(e.key=="ArrowLeft") carX-=20;
+  if(e.key=="ArrowRight") carX+=20;
+});
+
+function carDraw(){
+  carCtx.clearRect(0,0,300,400);
+  carCtx.fillStyle="white";
+  carCtx.fillRect(carX,350,40,50);
+}
+setInterval(carDraw,50);
+
+/* SHOOT */
+let shootCtx=document.getElementById("shootGame").getContext("2d");
+let target={x:100,y:100};
+
+document.getElementById("shootGame").onclick=e=>{
+  let rect=e.target.getBoundingClientRect();
+  let x=e.clientX-rect.left;
+  let y=e.clientY-rect.top;
+
+  if(Math.abs(x-target.x)<20 && Math.abs(y-target.y)<20){
+    beep();
+    target={x:Math.random()*280,y:Math.random()*280};
+  }
+};
+
+function shootDraw(){
+  shootCtx.clearRect(0,0,300,300);
+  shootCtx.beginPath();
+  shootCtx.arc(target.x,target.y,20,0,Math.PI*2);
+  shootCtx.fillStyle="red";
+  shootCtx.fill();
+}
+setInterval(shootDraw,100);
+
+</script>
+
+</body>
+  </html>
